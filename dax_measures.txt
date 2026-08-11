@@ -1,0 +1,39 @@
+// 1. Fleet Risk Score
+// Calculates a high-level risk score based on average temperature and SOH degradation.
+Fleet Risk Score = 
+VAR AvgTemp = AVERAGE('Telematics_Logs'[battery_temperature_c])
+VAR AvgSOH = AVERAGE('Telematics_Logs'[battery_health_soh_percent])
+RETURN
+IF(AvgTemp > 40 && AvgSOH < 90, "High Risk", 
+    IF(AvgTemp > 35 || AvgSOH < 95, "Medium Risk", "Low Risk")
+)
+
+// 2. Critical Temperature Alert Count
+// Counts the number of times a vehicle's battery temperature exceeded the critical threshold (e.g., 45°C).
+Critical Temp Alerts = 
+CALCULATE(
+    COUNTROWS('Telematics_Logs'),
+    'Telematics_Logs'[battery_temperature_c] > 45
+)
+
+// 3. Average Battery State of Health (SOH)
+// Calculates the current average SOH across the fleet or selected vehicles.
+Avg Battery SOH = 
+AVERAGE('Telematics_Logs'[battery_health_soh_percent])
+
+// 4. DC Fast Charging Ratio
+// Calculates the percentage of logs where the vehicle was using DC Fast Charging.
+DC Fast Charging Ratio = 
+DIVIDE(
+    CALCULATE(COUNTROWS('Telematics_Logs'), 'Telematics_Logs'[charging_status] = "DC Fast Charging"),
+    COUNTROWS('Telematics_Logs'),
+    0
+)
+
+// 5. MoM SOH Degradation Rate
+// Calculates the Month-over-Month change in average State of Health.
+MoM SOH Degradation = 
+VAR CurrentMonthSOH = [Avg Battery SOH]
+VAR PreviousMonthSOH = CALCULATE([Avg Battery SOH], PREVIOUSMONTH('Calendar'[Date]))
+RETURN
+IF(ISBLANK(PreviousMonthSOH), BLANK(), PreviousMonthSOH - CurrentMonthSOH)
